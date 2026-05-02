@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digit Ticker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=VT323&family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --amber:       #ff9500;
+      --amber-dim:   #cc6600;
+      --amber-deep:  #7a3a00;
+      --amber-glow:  #ff6a00;
+      --bg:          #050402;
+      --panel:       #0d0a05;
+      --card-bg:     #120c04;
+      --card-border: #2a1a06;
+      --screw:       #1e1408;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      font-family: 'Share Tech Mono', monospace;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ── Scanline overlay ─────────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.18) 2px,
+        rgba(0,0,0,0.18) 4px
+      );
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* ── Noise grain ──────────────────────────────────────────── */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: -50%;
+      width: 200%;
+      height: 200%;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+      opacity: 0.035;
+      pointer-events: none;
+      z-index: 998;
+      animation: grain 0.5s steps(2) infinite;
+    }
+
+    @keyframes grain {
+      0%   { transform: translate(0,0); }
+      25%  { transform: translate(-1%,-1%); }
+      50%  { transform: translate(1%,0); }
+      75%  { transform: translate(0,1%); }
+      100% { transform: translate(-1%,0); }
+    }
+
+    /* ── Vignette ─────────────────────────────────────────────── */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.8) 100%);
+      pointer-events: none;
+      z-index: 997;
+    }
+
+    /* ── Main device panel ────────────────────────────────────── */
+    .device {
+      position: relative;
+      background: var(--panel);
+      border: 1px solid var(--card-border);
+      border-radius: 4px;
+      padding: 48px 56px 40px;
+      box-shadow:
+        0 0 0 1px #1a1005,
+        0 0 60px rgba(255,100,0,0.06),
+        0 40px 80px rgba(0,0,0,0.8),
+        inset 0 1px 0 rgba(255,150,0,0.04);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 36px;
+      min-width: 480px;
+    }
+
+    /* Corner screws */
+    .device::before, .device::after {
+      content: '◈';
+      position: absolute;
+      color: var(--amber-deep);
+      font-size: 10px;
+      opacity: 0.5;
+    }
+    .device::before { top: 10px; left: 14px; }
+    .device::after  { top: 10px; right: 14px; }
+    .screw-bl, .screw-br {
+      position: absolute;
+      color: var(--amber-deep);
+      font-size: 10px;
+      opacity: 0.5;
+    }
+    .screw-bl { bottom: 10px; left: 14px; }
+    .screw-br { bottom: 10px; right: 14px; }
+
+    /* ── Header ───────────────────────────────────────────────── */
+    .device-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .brand {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 900;
+      font-size: 11px;
+      letter-spacing: 0.4em;
+      color: var(--amber-deep);
+      text-transform: uppercase;
+    }
+
+    h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 700;
+      font-size: 22px;
+      letter-spacing: 0.25em;
+      color: var(--amber-dim);
+      text-transform: uppercase;
+      text-shadow: 0 0 20px rgba(255,130,0,0.3);
+    }
+
+    .divider {
+      width: 100%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--amber-deep), transparent);
+      margin: -8px 0 -8px;
+    }
+
+    /* ── Digit display ────────────────────────────────────────── */
+    #ticker-display {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      min-height: 120px;
+      padding: 4px;
+    }
+
+    .digit-cell {
+      position: relative;
+      width: 80px;
+      height: 110px;
+      border-radius: 3px;
+      border: 1px solid var(--card-border);
+      background: var(--card-bg);
+      box-shadow:
+        inset 0 0 30px rgba(0,0,0,0.5),
+        0 0 20px rgba(255,100,0,0.1),
+        0 0 1px rgba(255,130,0,0.15);
+      overflow: hidden;
+    }
+
+    /* ── Flip Clock ─────────────────────────────────────────────── */
+    .flip-card {
+      perspective: 600px;
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    .flip-static-top {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 50%;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 0;
+      background: #160e03;
+      border-bottom: 1px solid rgba(0,0,0,0.7);
+      z-index: 1;
+    }
+
+    .flip-static-bottom {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 50%;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 0;
+      background: #110b02;
+      border-top: 1px solid rgba(0,0,0,0.7);
+      z-index: 1;
+    }
+
+    .flip-flap-top {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 50%;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      background: #160e03;
+      transform-origin: bottom center;
+      transform-style: preserve-3d;
+      backface-visibility: hidden;
+      z-index: 3;
+    }
+
+    .flip-flap-bottom {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 50%;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      background: #0e0902;
+      transform-origin: top center;
+      transform-style: preserve-3d;
+      backface-visibility: hidden;
+      z-index: 3;
+    }
+
+    @keyframes flip-top-out {
+      from { transform: rotateX(0deg); }
+      to   { transform: rotateX(-90deg); }
+    }
+    @keyframes flip-bottom-in {
+      from { transform: rotateX(90deg); }
+      to   { transform: rotateX(0deg); }
+    }
+
+    .flip-flap-top.animating    { animation: flip-top-out   0.18s ease-in  forwards; }
+    .flip-flap-bottom.animating {
+      animation: flip-bottom-in 0.18s ease-out forwards;
+      animation-delay: 0.18s;
+    }
+
+    .flip-digit-text {
+      font-family: 'VT323', monospace;
+      font-size: 90px;
+      color: var(--amber);
+      text-shadow:
+        0 0 10px rgba(255,149,0,0.9),
+        0 0 30px rgba(255,100,0,0.5),
+        0 0 60px rgba(255,80,0,0.2);
+      user-select: none;
+      line-height: 1;
+      letter-spacing: -2px;
+    }
+
+    /* ── Slide / Roll ───────────────────────────────────────────── */
+    .slide-window {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .slide-digit {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      font-family: 'VT323', monospace;
+      font-size: 90px;
+      color: var(--amber);
+      text-shadow:
+        0 0 10px rgba(255,149,0,0.9),
+        0 0 30px rgba(255,100,0,0.5),
+        0 0 60px rgba(255,80,0,0.2);
+      user-select: none;
+      line-height: 1;
+      letter-spacing: -2px;
+    }
+
+    @keyframes slide-out-up {
+      from { transform: translateY(0);    opacity: 1; }
+      to   { transform: translateY(-110%); opacity: 0; }
+    }
+    @keyframes slide-in-up {
+      from { transform: translateY(110%); opacity: 0; }
+      to   { transform: translateY(0);    opacity: 1; }
+    }
+
+    .slide-digit.leaving  { animation: slide-out-up 0.28s ease-in  forwards; }
+    .slide-digit.entering { animation: slide-in-up  0.28s ease-out forwards; }
+
+    /* ── Fade Crossfade ─────────────────────────────────────────── */
+    .fade-cell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    .fade-digit {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'VT323', monospace;
+      font-size: 90px;
+      color: var(--amber);
+      text-shadow:
+        0 0 10px rgba(255,149,0,0.9),
+        0 0 30px rgba(255,100,0,0.5),
+        0 0 60px rgba(255,80,0,0.2);
+      user-select: none;
+      line-height: 1;
+      letter-spacing: -2px;
+    }
+
+    @keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+    @keyframes fade-in  { from { opacity: 0; } to { opacity: 1; } }
+
+    .fade-digit.leaving  { animation: fade-out 0.25s ease forwards; }
+    .fade-digit.entering { animation: fade-in  0.25s ease forwards; }
+
+    /* ── Mode selector ─────────────────────────────────────────── */
+    .mode-selector {
+      display: flex;
+      gap: 0;
+      background: #0a0703;
+      border: 1px solid var(--card-border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .mode-btn {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      padding: 8px 18px;
+      background: transparent;
+      color: var(--amber-deep);
+      border: none;
+      border-right: 1px solid var(--card-border);
+      cursor: pointer;
+      transition: all 0.15s;
+      position: relative;
+    }
+
+    .mode-btn:last-child { border-right: none; }
+
+    .mode-btn:hover {
+      color: var(--amber-dim);
+      background: rgba(255,100,0,0.05);
+    }
+
+    .mode-btn.active {
+      color: var(--amber);
+      background: rgba(255,100,0,0.08);
+      text-shadow: 0 0 8px rgba(255,149,0,0.6);
+    }
+
+    .mode-btn.active::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 1px;
+      background: var(--amber);
+      box-shadow: 0 0 6px var(--amber-glow);
+    }
+
+    /* ── Controls ──────────────────────────────────────────────── */
+    .controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+    }
+
+    .input-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .input-label {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: var(--amber-deep);
+    }
+
+    #start-input {
+      background: #0a0703;
+      border: 1px solid var(--card-border);
+      border-radius: 2px;
+      padding: 6px 12px;
+      text-align: center;
+      width: 100px;
+      font-family: 'VT323', monospace;
+      font-size: 32px;
+      color: var(--amber);
+      text-shadow: 0 0 8px rgba(255,149,0,0.5);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      /* hide number input arrows */
+      -moz-appearance: textfield;
+    }
+    #start-input::-webkit-outer-spin-button,
+    #start-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+    #start-input:focus {
+      border-color: var(--amber-dim);
+      box-shadow: 0 0 12px rgba(255,130,0,0.15), inset 0 0 8px rgba(255,100,0,0.05);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      padding: 8px 22px;
+      border: 1px solid;
+      border-radius: 2px;
+      cursor: pointer;
+      transition: all 0.15s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .ctrl-btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: currentColor;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    .ctrl-btn:hover::before { opacity: 0.06; }
+    .ctrl-btn:active::before { opacity: 0.12; }
+
+    .ctrl-btn-primary {
+      background: rgba(255,100,0,0.08);
+      border-color: var(--amber-dim);
+      color: var(--amber);
+      text-shadow: 0 0 8px rgba(255,149,0,0.4);
+      box-shadow: 0 0 12px rgba(255,100,0,0.08), inset 0 0 8px rgba(255,100,0,0.04);
+    }
+    .ctrl-btn-primary:hover {
+      box-shadow: 0 0 20px rgba(255,100,0,0.2), inset 0 0 8px rgba(255,100,0,0.06);
+      border-color: var(--amber);
+    }
+    .ctrl-btn-primary:disabled {
+      color: var(--amber-deep);
+      border-color: #1a1005;
+      box-shadow: none;
+      text-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .ctrl-btn-secondary {
+      background: transparent;
+      border-color: var(--card-border);
+      color: var(--amber-deep);
+    }
+    .ctrl-btn-secondary:hover {
+      border-color: var(--amber-deep);
+      color: var(--amber-dim);
+    }
+    .ctrl-btn-secondary:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    /* ── Status indicator ──────────────────────────────────────── */
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--amber-deep);
+      transition: all 0.3s;
+    }
+
+    .status-dot.active {
+      background: var(--amber);
+      box-shadow: 0 0 8px var(--amber-glow), 0 0 16px rgba(255,100,0,0.4);
+      animation: pulse-dot 1s ease-in-out infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.4; }
+    }
+
+    .status-text {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--amber-deep);
+      min-width: 60px;
+    }
+
+    .status-text.active {
+      color: var(--amber-dim);
+    }
+
+    /* ── Footer ────────────────────────────────────────────────── */
+    .device-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding-top: 4px;
+    }
+
+    .model-no {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 0.2em;
+      color: #2a1a06;
+      text-transform: uppercase;
+    }
+
+    /* ── Ambient glow behind display ───────────────────────────── */
+    .display-glow {
+      position: relative;
+    }
+    .display-glow::before {
+      content: '';
+      position: absolute;
+      inset: -20px;
+      background: radial-gradient(ellipse at center, rgba(255,100,0,0.06) 0%, transparent 70%);
+      pointer-events: none;
+      border-radius: 50%;
+    }
+
+    /* ── Separator dots between digit groups ───────────────────── */
+    .digit-sep {
+      font-family: 'VT323', monospace;
+      font-size: 60px;
+      color: var(--amber-deep);
+      text-shadow: 0 0 8px rgba(255,100,0,0.3);
+      user-select: none;
+      line-height: 1;
+      margin: 0 -2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="vignette"></div>
+
+  <div class="device">
+    <span class="screw-bl">◈</span>
+    <span class="screw-br">◈</span>
+
+    <!-- Header -->
+    <div class="device-header">
+      <span class="brand">Kronos Industries</span>
+      <h1>Digit Ticker</h1>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Mode selector -->
+    <div class="mode-selector">
+      <button class="mode-btn" data-style="flip">Flip</button>
+      <button class="mode-btn" data-style="slide">Roll</button>
+      <button class="mode-btn" data-style="fade">Fade</button>
+    </div>
+
+    <!-- Digit display -->
+    <div class="display-glow">
+      <div id="ticker-display"></div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <div class="input-row">
+        <span class="input-label">Set sec</span>
+        <input id="start-input" type="number" min="1" max="99999" value="60" />
+      </div>
+      <div class="btn-row">
+        <button id="btn-start" class="ctrl-btn ctrl-btn-primary">Start</button>
+        <button id="btn-pause" class="ctrl-btn ctrl-btn-secondary" disabled>Pause</button>
+        <button id="btn-reset" class="ctrl-btn ctrl-btn-secondary">Reset</button>
+      </div>
+    </div>
+
+    <!-- Status + footer -->
+    <div class="device-footer">
+      <span class="model-no">DT-2600 · REV B</span>
+      <div class="status-row">
+        <div class="status-dot" id="status-dot"></div>
+        <span class="status-text" id="status-text">Standby</span>
+      </div>
+      <span class="model-no">Serial 00419</span>
+    </div>
+  </div>
+
+  <script>
+    // ── State ─────────────────────────────────────────────────────
+    let startSeconds  = 60;
+    let currentSeconds = 60;
+    let activeStyle   = 'flip';
+    let intervalId    = null;
+    let startTimestamp = null;
+    let prevDigits    = [];
+    let running       = false;
+
+    const display    = document.getElementById('ticker-display');
+    const input      = document.getElementById('start-input');
+    const btnStart   = document.getElementById('btn-start');
+    const btnPause   = document.getElementById('btn-pause');
+    const btnReset   = document.getElementById('btn-reset');
+    const statusDot  = document.getElementById('status-dot');
+    const statusText = document.getElementById('status-text');
+
+    // ── Helpers ───────────────────────────────────────────────────
+    function toDigitArray(n, padLen) {
+      const s = String(Math.max(0, n));
+      return s.padStart(Math.max(padLen, s.length), '0').split('');
+    }
+
+    function getCells() {
+      return Array.from(display.querySelectorAll('.digit-cell'));
+    }
+
+    function setStatus(state) {
+      // state: 'standby' | 'running' | 'paused' | 'done'
+      const labels = { standby: 'Standby', running: 'Running', paused: 'Paused', done: 'Done' };
+      statusText.textContent = labels[state] || state;
+      statusText.classList.toggle('active', state === 'running');
+      statusDot.classList.toggle('active', state === 'running');
+    }
+
+    // ── Cell builders ─────────────────────────────────────────────
+    function buildFlipCell(digit) {
+      const cell = document.createElement('div');
+      cell.className = 'digit-cell';
+      cell.innerHTML = `
+        <div class="flip-card">
+          <div class="flip-static-top"><span class="flip-digit-text">${digit}</span></div>
+          <div class="flip-static-bottom"><span class="flip-digit-text">${digit}</span></div>
+          <div class="flip-flap-top"><span class="flip-digit-text">${digit}</span></div>
+          <div class="flip-flap-bottom"><span class="flip-digit-text">${digit}</span></div>
+        </div>`;
+      return cell;
+    }
+
+    function buildSlideCell(digit) {
+      const cell = document.createElement('div');
+      cell.className = 'digit-cell';
+      cell.innerHTML = `<div class="slide-window"><div class="slide-digit">${digit}</div></div>`;
+      return cell;
+    }
+
+    function buildFadeCell(digit) {
+      const cell = document.createElement('div');
+      cell.className = 'digit-cell';
+      cell.innerHTML = `<div class="fade-cell"><div class="fade-digit">${digit}</div></div>`;
+      return cell;
+    }
+
+    function buildCell(digit, style) {
+      if (style === 'flip')  return buildFlipCell(digit);
+      if (style === 'slide') return buildSlideCell(digit);
+      return buildFadeCell(digit);
+    }
+
+    function rebuildDisplay(digits, style) {
+      display.innerHTML = '';
+      digits.forEach((d, i) => {
+        display.appendChild(buildCell(d, style));
+      });
+      prevDigits = [...digits];
+    }
+
+    // ── Animations ────────────────────────────────────────────────
+    function animateFlip(cell, fromDigit, toDigit) {
+      const flapTop    = cell.querySelector('.flip-flap-top');
+      const flapBottom = cell.querySelector('.flip-flap-bottom');
+      const staticTop  = cell.querySelector('.flip-static-top span');
+      const staticBot  = cell.querySelector('.flip-static-bottom span');
+
+      staticTop.textContent = fromDigit;
+      staticBot.textContent = fromDigit;
+      flapTop.querySelector('span').textContent = fromDigit;
+      flapBottom.querySelector('span').textContent = toDigit;
+
+      flapTop.classList.remove('animating');
+      flapBottom.classList.remove('animating');
+      void flapTop.offsetWidth;
+      flapTop.classList.add('animating');
+      flapBottom.classList.add('animating');
+
+      setTimeout(() => {
+        staticTop.textContent = toDigit;
+        staticBot.textContent = toDigit;
+        flapTop.querySelector('span').textContent = toDigit;
+        flapBottom.querySelector('span').textContent = toDigit;
+        flapTop.classList.remove('animating');
+        flapBottom.classList.remove('animating');
+      }, 400);
+    }
+
+    function animateSlide(cell, _from, toDigit) {
+      const win = cell.querySelector('.slide-window');
+      const existing = win.querySelector('.slide-digit');
+      existing.classList.add('leaving');
+
+      const entering = document.createElement('div');
+      entering.className = 'slide-digit entering';
+      entering.textContent = toDigit;
+      win.appendChild(entering);
+
+      setTimeout(() => {
+        existing.remove();
+        entering.classList.remove('entering');
+      }, 310);
+    }
+
+    function animateFade(cell, _from, toDigit) {
+      const fc = cell.querySelector('.fade-cell');
+      const existing = fc.querySelector('.fade-digit');
+      existing.classList.add('leaving');
+
+      const entering = document.createElement('div');
+      entering.className = 'fade-digit entering';
+      entering.textContent = toDigit;
+      fc.appendChild(entering);
+
+      setTimeout(() => {
+        existing.remove();
+        entering.classList.remove('entering');
+      }, 290);
+    }
+
+    function animateCell(cell, fromDigit, toDigit, style) {
+      if (style === 'flip')  return animateFlip(cell, fromDigit, toDigit);
+      if (style === 'slide') return animateSlide(cell, fromDigit, toDigit);
+      return animateFade(cell, fromDigit, toDigit);
+    }
+
+    // ── Timer ─────────────────────────────────────────────────────
+    function tick() {
+      const elapsed    = Math.floor((Date.now() - startTimestamp) / 1000);
+      const remaining  = Math.max(0, startSeconds - elapsed);
+      const newDigits  = toDigitArray(remaining, prevDigits.length);
+      const cells      = getCells();
+
+      if (newDigits.length !== prevDigits.length) {
+        rebuildDisplay(newDigits, activeStyle);
+      } else {
+        newDigits.forEach((d, i) => {
+          if (d !== prevDigits[i]) animateCell(cells[i], prevDigits[i], d, activeStyle);
+        });
+        prevDigits = [...newDigits];
+      }
+
+      if (remaining === 0) {
+        stopTimer();
+        running = false;
+        btnStart.textContent = 'Start';
+        btnStart.disabled = false;
+        btnPause.disabled = true;
+        setStatus('done');
+      }
+    }
+
+    function startTimer() {
+      if (intervalId) return;
+      startTimestamp = Date.now() - (startSeconds - currentSeconds) * 1000;
+      intervalId = setInterval(tick, 200);
+    }
+
+    function stopTimer() {
+      if (intervalId) { clearInterval(intervalId); intervalId = null; }
+    }
+
+    // ── Mode tabs ─────────────────────────────────────────────────
+    function setActiveMode(style) {
+      activeStyle = style;
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.style === style);
+      });
+      rebuildDisplay(toDigitArray(currentSeconds, prevDigits.length), style);
+    }
+
+    document.querySelector('.mode-selector').addEventListener('click', e => {
+      const btn = e.target.closest('.mode-btn');
+      if (btn) setActiveMode(btn.dataset.style);
+    });
+
+    // ── Controls ──────────────────────────────────────────────────
+    btnStart.addEventListener('click', () => {
+      const val = parseInt(input.value, 10);
+      if (!val || val < 1) return;
+      startSeconds = val;
+      currentSeconds = val;
+      rebuildDisplay(toDigitArray(currentSeconds, String(startSeconds).length), activeStyle);
+      startTimer();
+      running = true;
+      btnStart.disabled = true;
+      btnStart.textContent = '—';
+      btnPause.disabled = false;
+      btnPause.textContent = 'Pause';
+      setStatus('running');
+    });
+
+    btnPause.addEventListener('click', () => {
+      if (intervalId) {
+        currentSeconds = Math.max(0, startSeconds - Math.floor((Date.now() - startTimestamp) / 1000));
+        stopTimer();
+        btnPause.textContent = 'Resume';
+        btnStart.disabled = false;
+        btnStart.textContent = 'Start';
+        setStatus('paused');
+      } else {
+        startTimer();
+        btnPause.textContent = 'Pause';
+        btnStart.disabled = true;
+        btnStart.textContent = '—';
+        setStatus('running');
+      }
+    });
+
+    btnReset.addEventListener('click', () => {
+      stopTimer();
+      running = false;
+      currentSeconds = startSeconds;
+      rebuildDisplay(toDigitArray(currentSeconds, String(startSeconds).length), activeStyle);
+      btnStart.disabled = false;
+      btnStart.textContent = 'Start';
+      btnPause.disabled = true;
+      btnPause.textContent = 'Pause';
+      setStatus('standby');
+    });
+
+    // Also reset when user types a new value
+    input.addEventListener('change', () => {
+      const val = parseInt(input.value, 10);
+      if (!val || val < 1) return;
+      if (!running) {
+        startSeconds = val;
+        currentSeconds = val;
+        rebuildDisplay(toDigitArray(currentSeconds, String(startSeconds).length), activeStyle);
+      }
+    });
+
+    // ── Init ──────────────────────────────────────────────────────
+    setActiveMode('flip');
+    rebuildDisplay(toDigitArray(startSeconds, String(startSeconds).length), activeStyle);
+    setStatus('standby');
+    btnPause.disabled = true;
+  </script>
+</body>
+</html>

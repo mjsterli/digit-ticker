@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Countdown Digit Ticker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              display: ["ui-monospace", "SFMono-Regular", "monospace"],
+            },
+            boxShadow: {
+              glow: "0 0 50px rgba(56, 189, 248, 0.18)",
+            },
+          },
+        },
+      };
+    </script>
+  </head>
+  <body class="min-h-screen overflow-hidden bg-slate-950 text-slate-100">
+    <div class="relative isolate flex min-h-screen items-center justify-center px-6 py-16">
+      <div class="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(14,165,233,0.16),_transparent_38%),radial-gradient(circle_at_bottom,_rgba(249,115,22,0.14),_transparent_30%)]"></div>
+
+      <main class="relative w-full max-w-5xl rounded-[2rem] border border-white/10 bg-white/5 p-8 shadow-glow backdrop-blur xl:p-12">
+        <div class="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div>
+            <p class="mb-3 text-xs uppercase tracking-[0.45em] text-sky-300/80">Tailwind Countdown</p>
+            <h1 class="font-display text-4xl font-semibold tracking-tight text-white md:text-6xl">
+              Digit Ticker
+            </h1>
+          </div>
+          <div class="max-w-md text-sm leading-6 text-slate-300">
+            A simple animated countdown to the next midnight. Each card rolls like a ticker whenever its digit changes.
+          </div>
+        </div>
+
+        <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <article class="rounded-3xl border border-white/10 bg-slate-900/80 p-5">
+            <p class="mb-4 text-xs uppercase tracking-[0.35em] text-slate-400">Hours</p>
+            <div class="digit-group flex gap-3" data-unit="hours"></div>
+          </article>
+          <article class="rounded-3xl border border-white/10 bg-slate-900/80 p-5">
+            <p class="mb-4 text-xs uppercase tracking-[0.35em] text-slate-400">Minutes</p>
+            <div class="digit-group flex gap-3" data-unit="minutes"></div>
+          </article>
+          <article class="rounded-3xl border border-white/10 bg-slate-900/80 p-5">
+            <p class="mb-4 text-xs uppercase tracking-[0.35em] text-slate-400">Seconds</p>
+            <div class="digit-group flex gap-3" data-unit="seconds"></div>
+          </article>
+          <article class="rounded-3xl border border-sky-400/20 bg-gradient-to-b from-sky-400/10 to-slate-900/80 p-5">
+            <p class="mb-4 text-xs uppercase tracking-[0.35em] text-sky-200">Target</p>
+            <div class="space-y-2">
+              <p id="target-time" class="font-display text-2xl font-semibold text-white"></p>
+              <p class="text-sm text-slate-300">Local time until the clock rolls into a new day.</p>
+            </div>
+          </article>
+        </section>
+      </main>
+    </div>
+
+    <template id="digit-template">
+      <div class="digit relative h-28 w-20 overflow-hidden rounded-2xl border border-white/10 bg-slate-950 shadow-2xl shadow-black/30">
+        <div class="pointer-events-none absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-slate-950 via-slate-950/70 to-transparent"></div>
+        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-slate-950 via-slate-950/70 to-transparent"></div>
+        <div class="track transition-transform duration-700 ease-[cubic-bezier(0.2,0.7,0,1)]"></div>
+      </div>
+    </template>
+
+    <script>
+      const UNITS = ["hours", "minutes", "seconds"];
+      const DIGIT_HEIGHT = 112;
+      const digitGroups = new Map();
+
+      function createDigit(initialValue) {
+        const template = document.getElementById("digit-template");
+        const node = template.content.firstElementChild.cloneNode(true);
+        const track = node.querySelector(".track");
+
+        for (let i = 0; i <= 9; i += 1) {
+          const slot = document.createElement("div");
+          slot.className =
+            "flex h-28 items-center justify-center font-display text-6xl font-semibold tabular-nums text-white";
+          slot.textContent = i;
+          track.appendChild(slot);
+        }
+
+        track.style.transform = `translateY(-${initialValue * DIGIT_HEIGHT}px)`;
+        return { node, track, value: String(initialValue) };
+      }
+
+      function setupDigits() {
+        for (const unit of UNITS) {
+          const group = document.querySelector(`[data-unit="${unit}"]`);
+          const digits = [];
+
+          for (let index = 0; index < 2; index += 1) {
+            const digit = createDigit(0);
+            group.appendChild(digit.node);
+            digits.push(digit);
+          }
+
+          digitGroups.set(unit, digits);
+        }
+      }
+
+      function getRemainingTime() {
+        const now = new Date();
+        const tomorrow = new Date(now);
+        tomorrow.setHours(24, 0, 0, 0);
+
+        const diff = tomorrow.getTime() - now.getTime();
+        const totalSeconds = Math.max(0, Math.floor(diff / 1000));
+
+        return {
+          hours: String(Math.floor(totalSeconds / 3600)).padStart(2, "0"),
+          minutes: String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, "0"),
+          seconds: String(totalSeconds % 60).padStart(2, "0"),
+          targetLabel: tomorrow.toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        };
+      }
+
+      function updateDigit(digit, nextValue) {
+        if (digit.value === nextValue) {
+          return;
+        }
+
+        digit.value = nextValue;
+        digit.track.style.transform = `translateY(-${Number(nextValue) * DIGIT_HEIGHT}px)`;
+      }
+
+      function render() {
+        const remaining = getRemainingTime();
+
+        for (const unit of UNITS) {
+          const digits = digitGroups.get(unit);
+          remaining[unit].split("").forEach((value, index) => updateDigit(digits[index], value));
+        }
+
+        document.getElementById("target-time").textContent = remaining.targetLabel;
+      }
+
+      setupDigits();
+      render();
+      setInterval(render, 1000);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Countdown Digit Ticker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      .digit {
+        perspective: 1000px;
+      }
+
+      .digit-face {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: ui-monospace, SFMono-Regular, monospace;
+        font-size: 3.75rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        color: white;
+      }
+
+      .slide-face {
+        transition: transform 700ms cubic-bezier(0.2, 0.7, 0, 1), opacity 700ms ease;
+      }
+
+      .roll-track {
+        transition: transform 700ms cubic-bezier(0.2, 0.7, 0, 1);
+      }
+
+      .fade-face {
+        transition: opacity 280ms ease, transform 280ms ease;
+      }
+
+      .flip-top,
+      .flip-bottom,
+      .flip-card {
+        backface-visibility: hidden;
+        transform-style: preserve-3d;
+      }
+
+      .flip-card {
+        position: absolute;
+        left: 0;
+        width: 100%;
+        height: 50%;
+        overflow: hidden;
+      }
+
+      .flip-top {
+        top: 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        transform-origin: bottom;
+      }
+
+      .flip-bottom {
+        bottom: 0;
+        transform-origin: top;
+      }
+
+      .flip-top span,
+      .flip-bottom span {
+        position: absolute;
+        left: 0;
+        width: 100%;
+        height: 200%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: ui-monospace, SFMono-Regular, monospace;
+        font-size: 3.75rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        color: white;
+      }
+
+      .flip-top span {
+        top: 0;
+      }
+
+      .flip-bottom span {
+        bottom: 0;
+      }
+
+      .digit.flip-animate .flip-card.flip-top {
+        animation: flipTop 650ms cubic-bezier(0.37, 0.01, 0.2, 1) forwards;
+      }
+
+      .digit.flip-animate .flip-card.flip-bottom {
+        animation: flipBottom 650ms cubic-bezier(0.37, 0.01, 0.2, 1) forwards;
+      }
+
+      @keyframes flipTop {
+        0% {
+          transform: rotateX(0deg);
+        }
+
+        100% {
+          transform: rotateX(-90deg);
+        }
+      }
+
+      @keyframes flipBottom {
+        0% {
+          transform: rotateX(90deg);
+        }
+
+        100% {
+          transform: rotateX(0deg);
+        }
+      }
+    </style>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              display: ["ui-monospace", "SFMono-Regular", "monospace"],
+            },
+            boxShadow: {
+              glow: "0 0 50px rgba(56, 189, 248, 0.18)",
+            },
+          },
+        },
+      };
+    </script>
+  </head>
+  <body class="min-h-screen overflow-hidden bg-slate-950 text-slate-100">
+    <div class="relative isolate flex min-h-screen items-center justify-center px-6 py-16">
+      <div class="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(14,165,233,0.16),_transparent_38%),radial-gradient(circle_at_bottom,_rgba(249,115,22,0.14),_transparent_30%)]"></div>
+
+      <main class="relative w-full max-w-5xl rounded-[2rem] border border-white/10 bg-white/5 p-8 shadow-glow backdrop-blur xl:p-12">
+        <div class="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div>
+            <p class="mb-3 text-xs uppercase tracking-[0.45em] text-sky-300/80">Tailwind Countdown</p>
+            <h1 class="font-display text-4xl font-semibold tracking-tight text-white md:text-6xl">
+              Digit Ticker
+            </h1>
+          </div>
+          <div class="max-w-md text-sm leading-6 text-slate-300">
+            A simple animated countdown to the next midnight. Switch between four digit transitions without leaving the page.
+          </div>
+        </div>
+
+        <section class="mb-6 rounded-3xl border border-white/10 bg-slate-950/60 p-4">
+          <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p class="text-xs uppercase tracking-[0.35em] text-slate-400">Animation Mode</p>
+              <p id="mode-description" class="mt-2 text-sm text-slate-300">
+                Current animation uses a vertical ticker track.
+              </p>
+            </div>
+            <div id="mode-toggle" class="flex flex-wrap gap-2"></div>
+          </div>
+        </section>
+
+        <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <article class="rounded-3xl border border-white/10 bg-slate-900/80 p-5">
+            <p class="mb-4 text-xs uppercase tracking-[0.35em] text-slate-400">Hours</p>
+            <div class="digit-group flex gap-3" data-unit="hours"></div>
+          </article>
+          <article class="rounded-3xl border border-white/10 bg-slate-900/80 p-5">
+            <p class="mb-4 text-xs uppercase tracking-[0.35em] text-slate-400">Minutes</p>
+            <div class="digit-group flex gap-3" data-unit="minutes"></div>
+          </article>
+          <article class="rounded-3xl border border-white/10 bg-slate-900/80 p-5">
+            <p class="mb-4 text-xs uppercase tracking-[0.35em] text-slate-400">Seconds</p>
+            <div class="digit-group flex gap-3" data-unit="seconds"></div>
+          </article>
+          <article class="rounded-3xl border border-sky-400/20 bg-gradient-to-b from-sky-400/10 to-slate-900/80 p-5">
+            <p class="mb-4 text-xs uppercase tracking-[0.35em] text-sky-200">Target</p>
+            <div class="space-y-2">
+              <p id="target-time" class="font-display text-2xl font-semibold text-white"></p>
+              <p class="text-sm text-slate-300">Local time until the clock rolls into a new day.</p>
+            </div>
+          </article>
+        </section>
+      </main>
+    </div>
+
+    <template id="digit-template">
+      <div class="digit relative h-28 w-20 overflow-hidden rounded-2xl border border-white/10 bg-slate-950 shadow-2xl shadow-black/30">
+        <div class="pointer-events-none absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-slate-950 via-slate-950/70 to-transparent"></div>
+        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-slate-950 via-slate-950/70 to-transparent"></div>
+        <div class="digit-stage relative h-full w-full"></div>
+      </div>
+    </template>
+
+    <script>
+      const UNITS = ["hours", "minutes", "seconds"];
+      const DIGIT_HEIGHT = 112;
+      const MODES = {
+        current: {
+          label: "Current",
+          description: "Current animation uses a vertical ticker track.",
+        },
+        flip: {
+          label: "Flip Clock",
+          description: "Flip Clock splits the card into top and bottom halves with a mechanical flip.",
+        },
+        slide: {
+          label: "Slide / Roll",
+          description: "Slide / Roll stacks outgoing and incoming values and glides them through the window.",
+        },
+        fade: {
+          label: "Fade",
+          description: "Fade crossfades between digits with a short vertical drift.",
+        },
+      };
+      const digitGroups = new Map();
+      let currentMode = "current";
+
+      function createFace(value, className = "") {
+        const face = document.createElement("div");
+        face.className = `digit-face ${className}`.trim();
+        face.textContent = value;
+        return face;
+      }
+
+      function buildTickerMarkup(stage, value) {
+        const track = document.createElement("div");
+        track.className = "roll-track";
+
+        for (let i = 0; i <= 9; i += 1) {
+          const slot = document.createElement("div");
+          slot.className =
+            "flex h-28 items-center justify-center font-display text-6xl font-semibold tabular-nums text-white";
+          slot.textContent = i;
+          track.appendChild(slot);
+        }
+
+        track.style.transform = `translateY(-${Number(value) * DIGIT_HEIGHT}px)`;
+        stage.replaceChildren(track);
+        return { type: "current", track };
+      }
+
+      function buildSlideMarkup(stage, value) {
+        const current = createFace(value, "slide-face translate-y-0 opacity-100");
+        stage.replaceChildren(current);
+        return { type: "slide", current };
+      }
+
+      function buildFadeMarkup(stage, value) {
+        const current = createFace(value, "fade-face opacity-100 translate-y-0");
+        stage.replaceChildren(current);
+        return { type: "fade", current };
+      }
+
+      function buildFlipMarkup(stage, value) {
+        const staticTop = document.createElement("div");
+        staticTop.className =
+          "flip-top absolute inset-x-0 top-0 h-1/2 overflow-hidden bg-slate-900";
+        staticTop.innerHTML = `<span>${value}</span>`;
+
+        const staticBottom = document.createElement("div");
+        staticBottom.className =
+          "flip-bottom absolute inset-x-0 bottom-0 h-1/2 overflow-hidden bg-slate-950";
+        staticBottom.innerHTML = `<span>${value}</span>`;
+
+        stage.replaceChildren(staticTop, staticBottom);
+        return { type: "flip", staticTop, staticBottom };
+      }
+
+      function createDigit(initialValue) {
+        const template = document.getElementById("digit-template");
+        const node = template.content.firstElementChild.cloneNode(true);
+        const stage = node.querySelector(".digit-stage");
+        const value = String(initialValue);
+        return {
+          node,
+          stage,
+          value,
+          modeState: buildTickerMarkup(stage, value),
+        };
+      }
+
+      function setupDigits() {
+        for (const unit of UNITS) {
+          const group = document.querySelector(`[data-unit="${unit}"]`);
+          const digits = [];
+
+          for (let index = 0; index < 2; index += 1) {
+            const digit = createDigit(0);
+            group.appendChild(digit.node);
+            digits.push(digit);
+          }
+
+          digitGroups.set(unit, digits);
+        }
+      }
+
+      function rebuildDigitsForMode() {
+        for (const digits of digitGroups.values()) {
+          for (const digit of digits) {
+            digit.node.classList.remove("flip-animate");
+
+            if (currentMode === "flip") {
+              digit.modeState = buildFlipMarkup(digit.stage, digit.value);
+            } else if (currentMode === "slide") {
+              digit.modeState = buildSlideMarkup(digit.stage, digit.value);
+            } else if (currentMode === "fade") {
+              digit.modeState = buildFadeMarkup(digit.stage, digit.value);
+            } else {
+              digit.modeState = buildTickerMarkup(digit.stage, digit.value);
+            }
+          }
+        }
+      }
+
+      function renderModeButtons() {
+        const toggle = document.getElementById("mode-toggle");
+        const description = document.getElementById("mode-description");
+        toggle.replaceChildren();
+
+        Object.entries(MODES).forEach(([key, mode]) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = mode.label;
+          button.className =
+            "rounded-full border px-4 py-2 text-sm transition " +
+            (key === currentMode
+              ? "border-sky-300 bg-sky-300 text-slate-950"
+              : "border-white/10 bg-white/5 text-slate-200 hover:border-sky-300/60 hover:text-white");
+          button.addEventListener("click", () => {
+            currentMode = key;
+            description.textContent = MODES[currentMode].description;
+            renderModeButtons();
+            rebuildDigitsForMode();
+          });
+          toggle.appendChild(button);
+        });
+
+        description.textContent = MODES[currentMode].description;
+      }
+
+      function getRemainingTime() {
+        const now = new Date();
+        const tomorrow = new Date(now);
+        tomorrow.setHours(24, 0, 0, 0);
+
+        const diff = tomorrow.getTime() - now.getTime();
+        const totalSeconds = Math.max(0, Math.floor(diff / 1000));
+
+        return {
+          hours: String(Math.floor(totalSeconds / 3600)).padStart(2, "0"),
+          minutes: String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, "0"),
+          seconds: String(totalSeconds % 60).padStart(2, "0"),
+          targetLabel: tomorrow.toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        };
+      }
+
+      function animateTicker(digit, nextValue) {
+        digit.modeState.track.style.transform = `translateY(-${Number(nextValue) * DIGIT_HEIGHT}px)`;
+      }
+
+      function animateSlide(digit, nextValue) {
+        const outgoing = digit.modeState.current;
+        const incoming = createFace(nextValue, "slide-face translate-y-full opacity-0");
+        digit.stage.appendChild(incoming);
+
+        requestAnimationFrame(() => {
+          outgoing.classList.add("-translate-y-full", "opacity-0");
+          outgoing.classList.remove("translate-y-0", "opacity-100");
+          incoming.classList.remove("translate-y-full", "opacity-0");
+          incoming.classList.add("translate-y-0", "opacity-100");
+        });
+
+        window.setTimeout(() => {
+          outgoing.remove();
+          digit.modeState.current = incoming;
+        }, 720);
+      }
+
+      function animateFade(digit, nextValue) {
+        const outgoing = digit.modeState.current;
+        const incoming = createFace(nextValue, "fade-face opacity-0 translate-y-2");
+        digit.stage.appendChild(incoming);
+
+        requestAnimationFrame(() => {
+          outgoing.classList.add("opacity-0", "-translate-y-2");
+          outgoing.classList.remove("opacity-100", "translate-y-0");
+          incoming.classList.remove("opacity-0", "translate-y-2");
+          incoming.classList.add("opacity-100", "translate-y-0");
+        });
+
+        window.setTimeout(() => {
+          outgoing.remove();
+          digit.modeState.current = incoming;
+        }, 320);
+      }
+
+      function animateFlip(digit, nextValue) {
+        const topCard = document.createElement("div");
+        topCard.className = "flip-card flip-top absolute inset-x-0 top-0 h-1/2 bg-slate-900";
+        topCard.innerHTML = `<span>${digit.value}</span>`;
+
+        const bottomCard = document.createElement("div");
+        bottomCard.className = "flip-card flip-bottom absolute inset-x-0 bottom-0 h-1/2 bg-slate-950";
+        bottomCard.innerHTML = `<span>${nextValue}</span>`;
+
+        digit.modeState.staticBottom.innerHTML = `<span>${digit.value}</span>`;
+        digit.stage.append(topCard, bottomCard);
+        digit.node.classList.remove("flip-animate");
+
+        requestAnimationFrame(() => {
+          digit.node.classList.add("flip-animate");
+        });
+
+        window.setTimeout(() => {
+          digit.modeState.staticTop.innerHTML = `<span>${nextValue}</span>`;
+          digit.modeState.staticBottom.innerHTML = `<span>${nextValue}</span>`;
+          topCard.remove();
+          bottomCard.remove();
+          digit.node.classList.remove("flip-animate");
+        }, 680);
+      }
+
+      function updateDigit(digit, nextValue) {
+        if (digit.value === nextValue) {
+          return;
+        }
+
+        if (digit.modeState.type === "flip") {
+          animateFlip(digit, nextValue);
+        } else if (digit.modeState.type === "slide") {
+          animateSlide(digit, nextValue);
+        } else if (digit.modeState.type === "fade") {
+          animateFade(digit, nextValue);
+        } else {
+          animateTicker(digit, nextValue);
+        }
+
+        digit.value = nextValue;
+      }
+
+      function render() {
+        const remaining = getRemainingTime();
+
+        for (const unit of UNITS) {
+          const digits = digitGroups.get(unit);
+          remaining[unit].split("").forEach((value, index) => updateDigit(digits[index], value));
+        }
+
+        document.getElementById("target-time").textContent = remaining.targetLabel;
+      }
+
+      setupDigits();
+      renderModeButtons();
+      rebuildDigitsForMode();
+      render();
+      setInterval(render, 1000);
+    </script>
+  </body>
+</html>
